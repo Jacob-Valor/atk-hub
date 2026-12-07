@@ -1,0 +1,4 @@
+# ATK peripherals (vendor 373b): keyboard, mouse 8K dongle, bootloader modes
+# uaccess is processed by 73-seat-late.rules, so this file must sort BEFORE 73:
+# a 99- rule would set the tag after ACLs were applied and grant nothing.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="373b", MODE="0660", TAG+="uaccess"

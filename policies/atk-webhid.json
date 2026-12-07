@@ -1,0 +1,14 @@
+{
+  "WebHidAllowDevicesForUrls": [
+    {
+      "urls": ["https://hub.atk.pro", "https://hub.atkgear.com", "https://v3-hub.atk.store"],
+      "devices": [
+        { "vendor_id": 14139, "product_id": 4123 },
+        { "vendor_id": 14139, "product_id": 4377 },
+        { "vendor_id": 14139, "product_id": 4544 },
+        { "vendor_id": 14139, "product_id": 8567 },
+        { "vendor_id": 14139, "product_id": 8568 }
+      ]
+    }
+  ]
+}
