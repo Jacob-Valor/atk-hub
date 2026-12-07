@@ -72,6 +72,17 @@ fi
 chmod +x "$STAGE/install.sh"
 pkexec "$STAGE/install.sh"
 
+# 2b. Omarchy shell plugin (optional, only if the shell is present)
+INVOKER_HOME="$(getent passwd "${SUDO_USER:-$USER}" 2>/dev/null | cut -d: -f6)"
+INVOKER_HOME="${INVOKER_HOME:-$HOME}"
+OMARCHY_PLUGIN_DIR="${XDG_CONFIG_HOME:-$INVOKER_HOME/.config}/omarchy/plugins"
+if [[ -d "${XDG_CONFIG_HOME:-$INVOKER_HOME/.config}/omarchy" ]]; then
+  mkdir -p "$OMARCHY_PLUGIN_DIR" "$INVOKER_HOME/.local/bin"
+  cp -r "$(dirname "$0")/omarchy-plugin/jacob.atk-hub" "$OMARCHY_PLUGIN_DIR/"
+  chown -R "${SUDO_USER:-$USER}" "$OMARCHY_PLUGIN_DIR" "$INVOKER_HOME/.local/bin"
+  ln -sf "$OMARCHY_PLUGIN_DIR/jacob.atk-hub/atk-hub-probe" "$INVOKER_HOME/.local/bin/atk-hub-probe"
+fi
+
 # 3. report what the kernel sees, so unknown PIDs are visible
 echo
 echo "installed:"

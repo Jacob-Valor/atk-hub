@@ -94,6 +94,23 @@ chromium/Chrome: visit hub.atk.pro, DevTools console:
 #    mouse:    Other settings -> "Firmware Version / Latest Version"
 ```
 
+## Omarchy shell plugin
+
+`omarchy-plugin/jacob.atk-hub/` is an [Omarchy](https://omarchy.org) bar widget:
+shows keyboard/mouse status on the bar, opens a popup with the detected devices,
+and launches `hub.atk.pro` on right-click.
+
+Install it with the same `install.sh` (it copies the plugin into
+`~/.config/omarchy/plugins/`), or by hand:
+
+```bash
+mkdir -p ~/.config/omarchy/plugins
+cp -r omarchy-plugin/jacob.atk-hub ~/.config/omarchy/plugins/
+```
+
+The widget's status probe needs the hidraw ACLs from the udev rule; without them
+the widget stays hidden.
+
 ## Updating firmware
 
 1. Open <https://hub.atk.pro/> (Chromium-based browser).

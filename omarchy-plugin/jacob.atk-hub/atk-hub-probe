@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+# ATK device probe for the omarchy bar widget (vendor 373b).
+# Emits JSON: state = hidden | mouse | keyboard | both.
+# Needs the atk-hub-linux-style udev rule for hidraw ACLs.
+import os, time, select, json, glob
+
+fw_keyboard = ""
+fw_mouse = ""
+state = "hidden"
+
+def fr(cmd, data=b''):
+    f = bytearray(17)
+    f[0] = 8
+    f[1] = cmd
+    f[5] = len(data)
+    f[6:6+len(data)] = data
+    f[16] = (0x55 - sum(f[:16])) & 0xFF
+    return bytes(f)
+
+def query(path, cmd, data=b'', to=1.0):
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        os.write(fd, fr(cmd, data))
+        deadline = time.time() + to
+        while time.time() < deadline:
+            r, _, _ = select.select([fd], [], [], max(0.0, deadline - time.time()))
+            if not r:
+                return None
+            try:
+                rep = os.read(fd, 64)
+            except BlockingIOError:
+                continue
+            if rep and rep[0] == 8 and rep[1] == cmd:
+                return rep
+        return None
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+
+# mouse over 8K dongle (101B): CompX report 0x08 channel on the vendor iface
+for node in ('/dev/hidraw1', '/dev/hidraw0', '/dev/hidraw2'):
+    rep = query(node, 0xB3)          # dongle firmware
+    if rep and rep[6:8] == b'\x02\x16':
+        on = query(node, 0x03)       # mouse online?
+        if on and on[6]:
+            mouse_fw = query(node, 0x12)
+            if mouse_fw:
+                fw_mouse = "V%d.%02d" % (mouse_fw[6], mouse_fw[7])
+                state = "mouse"
+        break
+
+# keyboard (11C0): presence via sysfs; its own protocol needs the hub for the
+# version read, so we show connectivity rather than guess a wrong version.
+kb = [p for p in glob.glob('/dev/hidraw*')
+      if os.path.exists('/sys/class/hidraw/' + os.path.basename(p) + '/device/uevent')
+      and '000011C0' in open('/sys/class/hidraw/' + os.path.basename(p) + '/device/uevent').read()]
+if kb:
+    fw_keyboard = "connected"
+    state = "keyboard" if state == "hidden" else "both"
+
+print(json.dumps({"state": state, "keyboardFw": fw_keyboard, "mouseFw": fw_mouse}))
