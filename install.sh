@@ -41,7 +41,7 @@ udevadm trigger --action=change --subsystem-match=hidraw
 EOF
   chmod +x "$STAGE/uninstall.sh"
   pkexec "$STAGE/uninstall.sh"
-  echo "atk-linux-setup removed (replug devices to drop leftover ACLs)"
+  echo "ATK-HUB removed (replug devices to drop leftover ACLs)"
   exit 0
 fi
 
