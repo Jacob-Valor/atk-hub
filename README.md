@@ -1,4 +1,4 @@
-# ATK-HUB
+# atk-hub
 
 Make ATK gaming peripherals (keyboard + mouse + 8K dongle) fully manageable from
 Linux — including `hub.atk.pro` configuration and firmware updates in Chromium
@@ -31,8 +31,8 @@ the background, no drivers installed.
 ## Install
 
 ```bash
-git clone https://github.com/Jacob-Valor/ATK-HUB.git
-cd ATK-HUB
+git clone https://github.com/Jacob-Valor/atk-hub.git
+cd atk-hub
 sudo ./install.sh
 ```
 
