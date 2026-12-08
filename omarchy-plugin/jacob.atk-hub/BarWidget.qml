@@ -3,6 +3,7 @@ import Quickshell.Io
 import qs.Commons as Commons
 import qs.Commons
 import qs.Ui
+import "."
 
 BarWidget {
   id: root
@@ -10,105 +11,40 @@ BarWidget {
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
-  property string state: "hidden" // hidden | keyboard | mouse | both
+  Component {
+    id: atkMarkComponent
+    AtkMark { active: root.updateAvailable }
+  }
+
+  // Device state fed by the probe; the Panel instance below keeps the same
+  // properties and drives the probe itself (it runs whether or not the panel
+  // is open, so the bar icon lights up for updates too).
+  property string keyboardState: "missing"
+  property string mouseState: "asleep"
   property string keyboardFw: ""
   property string mouseFw: ""
-  property bool popupOpen: false
+  property bool updateAvailable: false
 
-  function close() { popupOpen = false }
+  readonly property int deviceCount:
+    (keyboardState === "connected" ? 1 : 0) + (mouseState === "awake" ? 1 : 0)
 
-  function openHub() {
-    if (root.bar) root.bar.run("xdg-open https://hub.atk.pro/")
-  }
-
-  // Probe the connected ATK devices (hidraw ACLs come from the
-  // atk-hub-linux-style udev rule; without it this stays "not found").
-  Process {
-    id: probeProc
-    command: ["atk-hub-probe"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try {
-          const s = JSON.parse(text.trim())
-          root.state = s.state
-          root.keyboardFw = s.keyboardFw
-          root.mouseFw = s.mouseFw
-        } catch (e) {
-          root.state = "hidden"
-        }
-      }
-    }
-  }
-
-  Timer {
-    id: probeTimer
-    interval: 15000
-    running: true
-    repeat: true
-    triggeredOnStart: true
-    onTriggered: if (!probeProc.running) probeProc.running = true
-  }
-
-  visible: root.state !== "hidden"
+  visible: deviceCount > 0
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  WidgetButton {
+  BarIconButton {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: "\u{F030C}" // md-keyboard
+    iconComponent: atkMarkComponent
     tooltipText: strings.t("tooltip")
-    active: root.state === "keyboard"
     onPressed: function(mouseButton) {
-      if (mouseButton === Qt.LeftButton) { root.popupOpen = !root.popupOpen }
-      else { root.openHub() }
+      if (mouseButton === Qt.RightButton) root.openHub()
+      else root.toggle()
     }
   }
 
-  PopupCard {
-    id: popup
-    anchorItem: root
-    bar: root.bar
-    owner: root
-    open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(260))
-    contentHeight: popup.fittedContentHeight(column.implicitHeight)
-
-    Column {
-      id: column
-      width: parent.width
-      spacing: Style.space(6)
-
-      Text {
-        textFormat: Text.PlainText
-        text: strings.t("title")
-        color: Commons.Color.popups.text
-        font.family: Style.font.family
-        font.pixelSize: Style.font.subtitle
-        font.bold: true
-      }
-      Text {
-        textFormat: Text.PlainText
-        text: strings.t("keyboard") + (root.keyboardFw ? " " + root.keyboardFw : "")
-        color: Commons.Color.popups.text
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-      }
-      Text {
-        textFormat: Text.PlainText
-        text: strings.t("mouse") + (root.mouseFw ? " " + root.mouseFw : "")
-        color: Commons.Color.popups.text
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-      }
-      Text {
-        textFormat: Text.PlainText
-        text: strings.t("openHub")
-        color: Commons.Color.accent
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-      }
-    }
+  Panel {
+    id: atkPanel
   }
 }
