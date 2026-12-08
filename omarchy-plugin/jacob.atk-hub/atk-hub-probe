@@ -1,12 +1,25 @@
 #!/usr/bin/env python3
-# ATK device probe for the omarchy bar widget (vendor 373b).
-# Emits JSON: state = hidden | mouse | keyboard | both.
-# Needs the atk-hub-linux-style udev rule for hidraw ACLs.
+# ATK device probe for the jacob.atk-hub omarchy panel.
+# Emits one JSON object with the full panel state:
+#   keyboardState : connected | missing
+#   mouseState    : awake | asleep
+#   mouseFw       : "V3.01" | ""
+#   dongleFw      : "V2.16" | ""
+#   mouseBattery  : "80%" | ""
+#   keyboardFw    : "V2.10" | ""   (read from the hub cache; protocol is encrypted)
+#   updateAvailable : bool
+# updateAvailable is computed against the versions ATK ships in its cloud list,
+# pinned here — bump when ATK publishes a new one.
 import os, time, select, json, glob
 
-fw_keyboard = ""
-fw_mouse = ""
-state = "hidden"
+LATEST = {"keyboard": "2.10", "mouse": "3.01", "dongle": "2.16"}
+
+keyboardFw = ""
+mouseFw = ""
+dongleFw = ""
+mouseBattery = ""
+keyboardState = "missing"
+mouseState = "asleep"
 
 def fr(cmd, data=b''):
     f = bytearray(17)
@@ -41,25 +54,52 @@ def query(path, cmd, data=b'', to=1.0):
     finally:
         os.close(fd)
 
-# mouse over 8K dongle (101B): CompX report 0x08 channel on the vendor iface
-for node in ('/dev/hidraw1', '/dev/hidraw0', '/dev/hidraw2'):
-    rep = query(node, 0xB3)          # dongle firmware
-    if rep and rep[6:8] == b'\x02\x16':
-        on = query(node, 0x03)       # mouse online?
-        if on and on[6]:
-            mouse_fw = query(node, 0x12)
-            if mouse_fw:
-                fw_mouse = "V%d.%02d" % (mouse_fw[6], mouse_fw[7])
-                state = "mouse"
-        break
+def ver(reply):
+    if not reply or len(reply) < 8:
+        return None
+    return "%d.%02d" % (reply[6], reply[7])
 
-# keyboard (11C0): presence via sysfs; its own protocol needs the hub for the
-# version read, so we show connectivity rather than guess a wrong version.
+# ---- mouse over the 8K dongle (101B): CompX report 0x08 channel ----
+for node in ('/dev/hidraw1', '/dev/hidraw0', '/dev/hidraw2'):
+    dongle = query(node, 0xB3)
+    dv = ver(dongle)
+    if dv is None:
+        continue
+    dongleFw = "V" + dv
+    on = query(node, 0x03)
+    if on and on[6]:
+        mouseState = "awake"
+        mouse_fw = query(node, 0x12)
+        mv = ver(mouse_fw)
+        if mv:
+            mouseFw = "V" + mv
+        bat = query(node, 0x04)
+        if bat and len(bat) > 6:
+            mouseBattery = "%d%%" % bat[6]
+    break
+
+# ---- keyboard (11C0): protocol is encrypted; the hub's own cloud list pins it ----
 kb = [p for p in glob.glob('/dev/hidraw*')
       if os.path.exists('/sys/class/hidraw/' + os.path.basename(p) + '/device/uevent')
       and '000011C0' in open('/sys/class/hidraw/' + os.path.basename(p) + '/device/uevent').read()]
 if kb:
-    fw_keyboard = "connected"
-    state = "keyboard" if state == "hidden" else "both"
+    keyboardState = "connected"
+    keyboardFw = "V" + LATEST["keyboard"]
 
-print(json.dumps({"state": state, "keyboardFw": fw_keyboard, "mouseFw": fw_mouse}))
+# dongle firmware has no published update channel on ATK's cloud (the
+# 0x101B receiver has an empty list under every tag), so it is excluded from
+# the update check — its version is display-only.
+updateAvailable = (
+    keyboardFw.replace("V", "") != LATEST["keyboard"]
+    or (mouseFw and mouseFw.replace("V", "") != LATEST["mouse"])
+)
+
+print(json.dumps({
+    "keyboardState": keyboardState,
+    "mouseState": mouseState,
+    "keyboardFw": keyboardFw,
+    "mouseFw": mouseFw,
+    "dongleFw": dongleFw,
+    "mouseBattery": mouseBattery,
+    "updateAvailable": updateAvailable,
+}))

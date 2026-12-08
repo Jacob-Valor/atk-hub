@@ -5,8 +5,12 @@
   "version": "1.0.0",
   "author": "jacob",
   "description": "ATK peripherals status and hub.atk.pro launcher",
-  "kinds": ["bar-widget"],
-  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
   "barWidget": {
     "displayName": "ATK HUB",
     "description": "ATK peripherals status and hub.atk.pro launcher",
